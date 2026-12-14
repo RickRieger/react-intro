@@ -1,12 +1,12 @@
 import React, { Component } from "react";
 import Button from "../common/Button";
-// import { v4 as uuidv4 } from "uuid";
 import axios from "axios";
 import TodoList from "./TodoList";
 import "./Todo.css";
 
-//const URL = process.env.NODE_ENV === "product" ? "DEPLOYED ADDRESS" : "http://localhost:3001"
-const URL = "http://localhost:3001";
+// The todo-backend API. On your computer that's http://localhost:3001;
+// the GitHub Pages build sets VITE_API_URL to the hosted copy on Render.
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 export class Todo extends Component {
   state = {
@@ -14,25 +14,36 @@ export class Todo extends Component {
     todoInput: "",
     error: null,
     errorMessage: "",
+    loading: true,
   };
-  async componentDidMount() {
-    try {
-      //making a get request to the server
-      let allTodos = await axios.get(
-        `${URL}/api/todos/get-all-todos`
-      );
-      console.log(allTodos);
-      console.log(allTodos.data);
-      console.log(allTodos.data.payload);
-      this.setState({
-        todoList: allTodos.data.payload,
-      });
-    } catch (e) {
-      console.log(e);
-    }
+
+  componentDidMount() {
+    this.getAllTodos();
   }
 
+  // Shows a message under the form when a request to the server fails
+  showServerError = (whatFailed) => {
+    this.setState({
+      loading: false,
+      error: true,
+      errorMessage: `Couldn't ${whatFailed}: the server didn't answer. Please try again.`,
+    });
+  };
 
+  getAllTodos = async () => {
+    try {
+      //making a get request to the server
+      let allTodos = await axios.get(`${API_URL}/api/todos/get-all-todos`);
+      this.setState({
+        todoList: allTodos.data.payload,
+        loading: false,
+        error: null,
+        errorMessage: "",
+      });
+    } catch (e) {
+      this.showServerError("load the todos");
+    }
+  };
 
   handleTodoOnChange = (event) => {
     this.setState({
@@ -44,16 +55,16 @@ export class Todo extends Component {
 
   handleOnSubmit = async (event) => {
     event.preventDefault();
-    if (this.state.todoInput.length === 0) {
+    // spaces at the ends don't count, so "   " is empty
+    const newTodo = this.state.todoInput.trim();
+    if (newTodo.length === 0) {
       this.setState({
         error: true,
         errorMessage: "Cannot create empty todo",
       });
     } else {
       let checkIfTodoAlreadyExists = this.state.todoList.findIndex(
-        (item) =>
-          item.todo.toLocaleLowerCase() ===
-          this.state.todoInput.toLocaleLowerCase()
+        (item) => item.todo.toLocaleLowerCase() === newTodo.toLocaleLowerCase()
       );
       if (checkIfTodoAlreadyExists > -1) {
         this.setState({
@@ -62,20 +73,17 @@ export class Todo extends Component {
         });
       } else {
         try {
-          let createdTodo = await axios.post(
-            `${URL}/api/todos/create-todo`,
-            {
-              todo: this.state.todoInput,
-            }
-          );
-          console.log(createdTodo);
-          let newArray = [...this.state.todoList, createdTodo.data.payload];
-          this.setState({
-            todoList: newArray,
-            todoInput: "",
+          let createdTodo = await axios.post(`${API_URL}/api/todos/create-todo`, {
+            todo: newTodo,
           });
+          // setState with a function gets the latest state, so two quick
+          // adds can't overwrite each other
+          this.setState((prevState) => ({
+            todoList: [...prevState.todoList, createdTodo.data.payload],
+            todoInput: "",
+          }));
         } catch (e) {
-          console.log(e);
+          this.showServerError("add the todo");
         }
       }
     }
@@ -83,109 +91,70 @@ export class Todo extends Component {
 
   handleDeleteByID = async (_id) => {
     try {
-      let deletedTodo = await axios.delete(
-        `${URL}/api/todos/delete-todo-by-id/${_id}`
-      );
-      let filteredArray = this.state.todoList.filter(
-        (item) => item._id !== deletedTodo.data.payload._id
-      );
-      this.setState({
-        todoList: filteredArray,
-      });
+      let deletedTodo = await axios.delete(`${API_URL}/api/todos/delete-todo-by-id/${_id}`);
+      this.setState((prevState) => ({
+        todoList: prevState.todoList.filter((item) => item._id !== deletedTodo.data.payload._id),
+      }));
     } catch (e) {
-      console.log(e);
+      this.showServerError("delete the todo");
     }
   };
 
+  // isDone is the todo's current state; the server gets the opposite
   handleDoneByID = async (id, isDone) => {
-    //console.log(id, isDone);
     try {
-      let todoIsDoneUpdated = await axios.put(
-        `${URL}/api/todos/update-done-by-id/${id}`,
-        {
-          isDone: !isDone,
-        }
-      );
-      let updatedArray = this.state.todoList.map((item) => {
-        if (item._id === todoIsDoneUpdated.data.payload._id) {
-          item.isDone = todoIsDoneUpdated.data.payload.isDone;
-        }
-        return item;
+      let todoIsDoneUpdated = await axios.put(`${API_URL}/api/todos/update-done-by-id/${id}`, {
+        isDone: !isDone,
       });
-      this.setState({
-        todoList: updatedArray,
-      });
+      // a new object for the changed todo, instead of changing the one in state
+      this.setState((prevState) => ({
+        todoList: prevState.todoList.map((item) =>
+          item._id === todoIsDoneUpdated.data.payload._id
+            ? { ...item, isDone: todoIsDoneUpdated.data.payload.isDone }
+            : item
+        ),
+      }));
     } catch (e) {
-      console.log(e);
+      this.showServerError("update the todo");
     }
   };
 
   handleEditByID = async (id, editInput) => {
     try {
-      let editedTodo = await axios.put(
-        `${URL}/api/todos/update-todo-by-id/${id}`,
-        {
-          todo: editInput,
-        }
-      );
-      console.log(editedTodo);
-      let updatedTodoArray = this.state.todoList.map((item) => {
-        if (item._id === id) {
-          item.todo = editedTodo.data.payload.todo;
-        }
-        return item;
+      let editedTodo = await axios.put(`${API_URL}/api/todos/update-todo-by-id/${id}`, {
+        todo: editInput,
       });
-      this.setState({
-        todoList: updatedTodoArray,
-      });
+      this.setState((prevState) => ({
+        todoList: prevState.todoList.map((item) =>
+          item._id === id ? { ...item, todo: editedTodo.data.payload.todo } : item
+        ),
+      }));
     } catch (e) {
-      console.log(e);
+      this.showServerError("save the edit");
     }
   };
 
-  // sortByDateNewestToOldest = () => {
-  //   let sortedTodos = this.state.todoList
-  //     .sort((a, b) => {
-  //       return new Date(a.dateAdded) - new Date(b.dateAdded);
-  //     })
-  //     .reverse();
-  //   this.setState({
-  //     todoList: sortedTodos,
-  //   });
-  // };
-
-  // sortByDateOldestToNewest = () => {
-  //   let sortedTodos = this.state.todoList.sort((a, b) => {
-  //     return new Date(a.dateAdded) - new Date(b.dateAdded);
-  //   });
-  //   this.setState({
-  //     todoList: sortedTodos,
-  //   });
-  // };
-
+  // the server sorts: "desc" = newest first, "asc" = oldest first
   sortByDate = async (sortOrder) => {
     try {
-      let sortedTodo = await axios.get(
-        `${URL}/api/todos/get-todos-by-sort?sort=${sortOrder}`
-      );
+      let sortedTodo = await axios.get(`${API_URL}/api/todos/get-todos-by-sort?sort=${sortOrder}`);
       this.setState({
         todoList: sortedTodo.data.payload,
       });
     } catch (e) {
-      console.log(e);
+      this.showServerError("sort the todos");
     }
   };
 
+  // shows only the done todos (true) or the others (false)
   sortByDone = async (isDone) => {
     try {
-      let isDoneTodoArray = await axios.get(
-        `${URL}/api/todos/get-todos-by-done?isDone=${isDone}`
-      );
+      let isDoneTodoArray = await axios.get(`${API_URL}/api/todos/get-todos-by-done?isDone=${isDone}`);
       this.setState({
         todoList: isDoneTodoArray.data.payload,
       });
     } catch (e) {
-      console.log(e);
+      this.showServerError("filter the todos");
     }
   };
 
@@ -201,10 +170,12 @@ export class Todo extends Component {
               value={this.state.todoInput}
               autoFocus
               id="inputTodo"
+              aria-label="New todo"
+              placeholder="What needs doing?"
             />
             <button type="submit">Submit</button>
             <br />
-            <span style={{ color: "red" }}>
+            <span className="error-message" role="alert">
               {this.state.error && this.state.errorMessage}
             </span>
           </form>
@@ -212,42 +183,37 @@ export class Todo extends Component {
         <div className="sorting">
           <ul>
             <li>
-              {/* <button onClick={() => this.sortByDate("desc")}>
-                Sort by Date - Newest to oldest
-              </button> */}
               <Button
-              buttonName="Sort by Date - Newest to oldest"
-              handleClickFunction={() => this.sortByDate("desc")}
+                buttonName="Sort by Date - Newest to oldest"
+                handleClickFunction={() => this.sortByDate("desc")}
               />
             </li>
             <li>
-              {/* <button onClick={() => this.sortByDate("asc")}>
-                Sort by Date - Oldest to newest
-              </button> */}
               <Button
-              buttonName="Sort by Date - Oldest to newest"
-              handleClickFunction={() => this.sortByDate("asc")}
+                buttonName="Sort by Date - Oldest to newest"
+                handleClickFunction={() => this.sortByDate("asc")}
               />
             </li>
             <li>
-              {/* <button onClick={()=>this.sortByDone(true)}>Sort by Done</button> */}
-              <Button
-              buttonName="Sort by Done"
-              handleClickFunction={()=>this.sortByDone(true)}
-              />
+              <Button buttonName="Sort by Done" handleClickFunction={() => this.sortByDone(true)} />
             </li>
             <li>
-              {/* <button onClick={()=>this.sortByDone(false)}>Sort by Not Done</button> */}
-              <Button
-              buttonName="Sort by Not Done"
-              handleClickFunction={()=>this.sortByDone(false)}
-              />
+              <Button buttonName="Sort by Not Done" handleClickFunction={() => this.sortByDone(false)} />
+            </li>
+            <li>
+              <Button buttonName="Show All" handleClickFunction={this.getAllTodos} />
             </li>
           </ul>
-        </div>{" "}
+        </div>
+        {this.state.loading && (
+          <p className="loading">
+            Loading the todos… The free server sleeps when nobody has used it for a while, so the
+            first visit can take up to a minute.
+          </p>
+        )}
         <div className="todo-div">
           <ul>
-            {this.state.todoList.map((item, index) => {
+            {this.state.todoList.map((item) => {
               return (
                 <TodoList
                   key={item._id}
@@ -255,7 +221,6 @@ export class Todo extends Component {
                   handleDeleteByID={this.handleDeleteByID}
                   handleDoneByID={this.handleDoneByID}
                   handleEditByID={this.handleEditByID}
-                  inputID={item._id}
                 />
               );
             })}

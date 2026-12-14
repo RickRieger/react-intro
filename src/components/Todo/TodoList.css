@@ -1,51 +1,62 @@
 .todolist-div {
   width: 550px;
-  margin: 20px 20px;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 20px 0;
   display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
   justify-content: space-between;
 }
 
 .li-style {
   display: inline-block;
   font-size: 24px;
+  overflow-wrap: anywhere;
 }
 
 .li-style-isDone {
   text-decoration: line-through;
 }
 
-#edit-button {
+.todolist-div input {
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+  padding: 6px;
+}
+
+.todo-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.edit-button,
+.done-button,
+.delete-button {
   padding: 10px 10px;
+  border-radius: 5px 5px;
+  color: white;
+  border-style: none;
+}
+
+.edit-button {
   background-color: #030a90;
-  border-radius: 5px 5px;
-  color: white;
-  border-style: none;
 }
 
-#done-button {
-  padding: 10px 10px;
+/* dark text: white on yellow was hard to read */
+.done-button {
   background-color: #fcdb03;
-  border-radius: 5px 5px;
-  color: white;
-  border-style: none;
+  color: #222;
 }
 
-#delete-button {
-  padding: 10px 10px;
-  background-color: #fc0303;
-  border-radius: 5px 5px;
-  color: white;
-  border-style: none;
+.delete-button {
+  background-color: #c40000;
 }
 
-#edit-button:active {
-  box-shadow: 5px 5px 30px rgba(0, 0, 0, 0.4);
-}
-
-#done-button:active {
-  box-shadow: 5px 5px 30px rgba(0, 0, 0, 0.4);
-}
-
-#delete-button:active {
+.edit-button:active,
+.done-button:active,
+.delete-button:active {
   box-shadow: 5px 5px 30px rgba(0, 0, 0, 0.4);
 }

@@ -1,16 +1,11 @@
-import React, { Component } from "react";
+import React from "react";
 
 function Button(props) {
   return (
-    <React.Fragment>
-    
-      <button onClick={() => props.handleClickFunction()} id={props.cssid}>
-        {props.buttonName}
-      </button>
-    </React.Fragment>
+    <button type="button" onClick={() => props.handleClickFunction()}>
+      {props.buttonName}
+    </button>
   );
 }
 
- 
- export default Button
- 
+export default Button;
