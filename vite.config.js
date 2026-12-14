@@ -8,4 +8,6 @@ export default defineConfig({
   // port 3000, as with Create React App (todo-backend uses 3001)
   server: { port: 3000 },
   preview: { port: 3000 },
+  // Vitest: run the tests in jsdom, a browser-like page inside Node
+  test: { environment: "jsdom" },
 });
